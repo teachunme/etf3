@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個人化 ETF 雙軌動態複利計算機</title>
+    <!-- 引入 Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --secondary: #10b981;
+            --accent: #f59e0b;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            margin: 0;
+            padding: 30px 15px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            padding: 35px;
+            border-radius: 20px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            text-align: center;
+            color: #312e81;
+            font-size: 2em;
+            margin-bottom: 25px;
+            font-weight: 800;
+        }
+
+        .card-section {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 1.15em;
+            color: var(--primary);
+            font-weight: 700;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        @media (max-width: 600px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            font-size: 0.9em;
+            color: #4b5563;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 0.95em;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(90deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.2em;
+            cursor: pointer;
+            font-weight: 700;
+            margin-top: 10px;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+            transition: transform 0.1s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(79, 70, 229, 0.4);
+        }
+
+        .result-box {
+            margin-top: 30px;
+            padding: 25px;
+            background: #eff6ff;
+            border-radius: 14px;
+            border: 2px solid #bfdbfe;
+            display: none;
+        }
+
+        .result-badge {
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        .highlight {
+            font-weight: 800;
+            color: var(--primary);
+            font-size: 1.3em;
+        }
+
+        .highlight-green {
+            font-weight: 800;
+            color: var(--secondary);
+            font-size: 1.35em;
+        }
+
+        .chart-container {
+            margin-top: 30px;
+            background: #fff;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: #fff;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .comparison-table th, .comparison-table td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .comparison-table th {
+            background: #312e81;
+            color: white;
+            font-weight: 600;
+        }
+
+        .comparison-table tr:hover {
+            background-color: #f8fafc;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🚀 ETF 雙軌自由配置複利計算機</h2>
+    
+    <!-- 1. 初始本金拆解 -->
+    <div class="card-section">
+        <div class="section-title">💰 初始本金配置設定 (合計預設 100 萬)</div>
+        <div class="grid-2">
+            <div class="form-group">
+                <label for="init_growth">市值型本金 (如 006208/0050) 元：</label>
+                <input type="number" id="init_growth" value="480000">
+            </div>
+            <div class="form-group">
+                <label for="init_high">高股息本金 (如 0056/878/919) 元：</label>
+                <input type="number" id="init_high" value="520000">
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 第一階段 定期定額與年數 -->
+    <div class="card-section">
+        <div class="section-title">📅 第一階段：衝刺期配置</div>
+        <div class="grid-2">
+            <div class="form-group">
+                <label for="p1_m_growth">市值型每月扣款 (元)：</label>
+                <input type="number" id="p1_m_growth" value="20000">
+            </div>
+            <div class="form-group">
+                <label for="p1_m_high">高股息每月總扣款 (元)：</label>
+                <input type="number" id="p1_m_high" value="30000">
+            </div>
+        </div>
+        <div class="grid-2">
+            <div class="form-group">
+                <label for="p1_years">持續年數：</label>
+                <input type="number" id="p1_years" value="5">
+            </div>
+            <div class="form-group">
+                <label for="p1_months">持續月數：</label>
+                <input type="number" id="p1_months" value="0">
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 第二階段 定期定額 -->
+    <div class="card-section">
+        <div class="section-title">🔄 第二階段：調整期配置 (X 年後)</div>
+        <div class="grid-2">
+            <div class="form-group">
+                <label for="p2_m_growth">新市值型每月扣款 (元)：</label>
+                <input type="number" id="p2_m_growth" value="0">
+            </div>
+            <div class="form-group">
+                <label for="p2_m_high">新高股息每月總扣款 (元)：</label>
+                <input type="number" id="p2_m_high" value="10000">
+            </div>
+        </div>
+        <div class="grid-2">
+            <div class="form-group">
+                <label for="p2_years">再持續年數：</label>
+                <input type="number" id="p2_years" value="5">
+            </div>
+            <div class="form-group">
+                <label for="p2_months">再持續月數：</label>
+                <input type="number" id="p2_months" value="0">
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. 預期年化報酬率參數 -->
+    <div class="card-section">
+        <div class="section-title">📈 預期年化報酬率設定 (%)</div>
+        <div class="grid-2">
+            <div class="form-group">
+                <label for="rate_growth">市值型年化報酬率 (%)：</label>
+                <input type="number" id="rate_growth" value="9.0" step="0.1">
+            </div>
+            <div class="form-group">
+                <label for="rate_high">高股息年化殖利率 (%)：</label>
+                <input type="number" id="rate_high" value="6.5" step="0.1">
+            </div>
+        </div>
+    </div>
+
+    <!-- 策略選擇 -->
+    <div class="form-group">
+        <label for="scenarioSelect" style="font-size:1.05em; color:#312e81;">選擇即時查看的策略情境：</label>
+        <select id="scenarioSelect" onchange="calculateInvestment()">
+            <option value="1">情境一：【原股都不賣】只靠高股息配息（資產極大化）</option>
+            <option value="2">情境二：【原股都不賣】高股息配息 + 市值型每年變賣 3% 獲利</option>
+            <option value="3">情境三：【第 5 年轉型】市值型全換高股息（提早享受現金流）</option>
+            <option value="4">情境四：【第 10 年轉型】前 10 年都不動，最後才全換高股息（終極爆發）</option>
+        </select>
+    </div>
+
+    <button onclick="calculateInvestment()">✨ 開始試算動態複利</button>
+
+    <!-- 計算結果輸出區 -->
+    <div class="result-box" id="resultBox">
+        <div style="margin-bottom:15px;">
+            <span class="result-badge">第一階段結束</span>
+            <div style="margin-top:8px;">累積總資產：<span class="highlight" id="res_p1_asset">0</span> 元</div>
+            <div>當前情境預估月領：<span class="highlight-green" id="res_p1_dividend">0</span> 元 / 月</div>
+        </div>
+
+        <div style="margin-bottom:15px; border-top:1px dashed #bfdbfe; padding-top:15px;">
+            <span class="result-badge" style="background:#d1fae5; color:#065f46;">第二階段結束</span>
+            <div style="margin-top:8px;">最終總資產：<span class="highlight" id="res_p2_asset">0</span> 元</div>
+            <div>投入總純本金：<span id="res_total_seed" style="font-weight:bold;">0</span> 元</div>
+            <div>當前情境預估月領：<span class="highlight-green" id="res_p2_dividend">0</span> 元 / 月</div>
+        </div>
+
+        <!-- 曲線圖 -->
+        <div class="chart-container">
+            <canvas id="lineChart"></canvas>
+        </div>
+
+        <!-- 圓餅圖 -->
+        <div class="chart-container" style="max-width:350px; margin: 20px auto;">
+            <canvas id="pieChart"></canvas>
+        </div>
+
+        <!-- 4 大情境對照表 -->
+        <h3 style="color:#312e81; margin-top:30px; text-align:center;">📊 4 大策略 10 年成果全景對比</h3>
+        <table class="comparison-table">
+            <thead>
+                <tr>
+                    <th>情境策略</th>
+                    <th>第 5 年月領</th>
+                    <th>第 10 年總資產</th>
+                    <th>第 10 年月領</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><b>情境一</b><br>原股都不賣</td>
+                    <td id="tbl_s1_p1">0</td>
+                    <td id="tbl_s1_p2_asset">0</td>
+                    <td id="tbl_s1_p2_div" style="color:#10b981; font-weight:bold;">0</td>
+                </tr>
+                <tr>
+                    <td><b>情境二</b><br>原股不賣+市值賣3%</td>
+                    <td id="tbl_s2_p1">0</td>
+                    <td id="tbl_s2_p2_asset">0</td>
+                    <td id="tbl_s2_p2_div" style="color:#10b981; font-weight:bold;">0</td>
+                </tr>
+                <tr>
+                    <td><b>情境三</b><br>第 5 年全轉高股息</td>
+                    <td id="tbl_s3_p1">0</td>
+                    <td id="tbl_s3_p2_asset">0</td>
+                    <td id="tbl_s3_p2_div" style="color:#10b981; font-weight:bold;">0</td>
+                </tr>
+                <tr>
+                    <td><b>情境四</b><br>第 10 年全轉高股息</td>
+                    <td id="tbl_s4_p1">0</td>
+                    <td id="tbl_s4_p2_asset">0</td>
+                    <td id="tbl_s4_p2_div" style="color:#10b981; font-weight:bold;">0</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+let lineChartInstance = null;
+let pieChartInstance = null;
+
+function calculateInvestment() {
+    // 取得自訂參數
+    const init_growth = parseFloat(document.getElementById('init_growth').value) || 0;
+    const init_high = parseFloat(document.getElementById('init_high').value) || 0;
+
+    const p1_m_growth = parseFloat(document.getElementById('p1_m_growth').value) || 0;
+    const p1_m_high = parseFloat(document.getElementById('p1_m_high').value) || 0;
+    const p1_years = parseInt(document.getElementById('p1_years').value) || 0;
+    const p1_months = parseInt(document.getElementById('p1_months').value) || 0;
+
+    const p2_m_growth = parseFloat(document.getElementById('p2_m_growth').value) || 0;
+    const p2_m_high = parseFloat(document.getElementById('p2_m_high').value) || 0;
+    const p2_years = parseInt(document.getElementById('p2_years').value) || 0;
+    const p2_months = parseInt(document.getElementById('p2_months').value) || 0;
+
+    const rate_growth = (parseFloat(document.getElementById('rate_growth').value) || 0) / 100 / 12;
+    const rate_high = (parseFloat(document.getElementById('rate_high').value) || 0) / 100 / 12;
+    const scenario = document.getElementById('scenarioSelect').value;
+
+    const total_m1 = (p1_years * 12) + p1_months;
+    const total_m2 = (p2_years * 12) + p2_months;
+
+    // --- 第一階段計算 ---
+    let asset_growth = init_growth;
+    let asset_high = init_high;
+    let total_seed = init_growth + init_high;
+
+    let labels = ['開始'];
+    let assetData = [total_seed];
+    let seedData = [total_seed];
+
+    for (let m = 1; m <= total_m1; m++) {
+        asset_growth = (asset_growth + p1_m_growth) * (1 + rate_growth);
+        asset_high = (asset_high + p1_m_high) * (1 + rate_high);
+        total_seed += (p1_m_growth + p1_m_high);
+
+        if (m % 6 === 0 || m === total_m1) {
+            labels.push(`第 ${Math.floor(m/12)}年${m%12}月`);
+            assetData.push(Math.round(asset_growth + asset_high));
+            seedData.push(total_seed);
+        }
+    }
+
+    const p1_asset_growth = asset_growth;
+    const p1_asset_high = asset_high;
+    const p1_total_asset = asset_growth + asset_high;
+
+    // --- 4 種情境數據推演 ---
+    // 情境 1: 原股都不賣
+    let s1_g = p1_asset_growth, s1_h = p1_asset_high;
+    for (let m = 1; m <= total_m2; m++) {
+        s1_g = (s1_g + p2_m_growth) * (1 + rate_growth);
+        s1_h = (s1_h + p2_m_high) * (1 + rate_high);
+    }
+    const s1_p1_div = p1_asset_high * rate_high;
+    const s1_p2_asset = s1_g + s1_h;
+    const s1_p2_div = s1_h * rate_high;
+
+    // 情境 2: 市值型每年賣 3%
+    let s2_g = p1_asset_growth, s2_h = p1_asset_high;
+    const rate_growth_minus3 = rate_growth - (0.03 / 12);
+    for (let m = 1; m <= total_m2; m++) {
+        s2_g = (s2_g + p2_m_growth) * (1 + rate_growth_minus3);
+        s2_h = (s2_h + p2_m_high) * (1 + rate_high);
+    }
+    const s2_p1_div = s1_p1_div + (p1_asset_growth * 0.03 / 12);
+    const s2_p2_asset = s2_g + s2_h;
+    const s2_p2_div = (s2_h * rate_high) + (s2_g * 0.03 / 12);
+
+    // 情境 3: 第 5 年全轉高股息
+    let s3_h = p1_total_asset;
+    for (let m = 1; m <= total_m2; m++) {
+        s3_h = (s3_h + p2_m_growth + p2_m_high) * (1 + rate_high);
+    }
+    const s3_p1_div = p1_total_asset * rate_high;
+    const s3_p2_asset = s3_h;
+    const s3_p2_div = s3_h * rate_high;
+
+    // 情境 4: 第 10 年全轉高股息
+    const s4_p1_div = s1_p1_div;
+    const s4_p2_asset = s1_p2_asset;
+    const s4_p2_div = s1_p2_asset * rate_high;
+
+    // 當前選擇情境變數
+    let final_p1_div = 0, final_p2_asset = 0, final_p2_div = 0;
+    let pie_g = 0, pie_h = 0;
+
+    if (scenario === '1') {
+        final_p1_div = s1_p1_div; final_p2_asset = s1_p2_asset; final_p2_div = s1_p2_div;
+        pie_g = s1_g; pie_h = s1_h;
+    } else if (scenario === '2') {
+        final_p1_div = s2_p1_div; final_p2_asset = s2_p2_asset; final_p2_div = s2_p2_div;
+        pie_g = s2_g; pie_h = s2_h;
+    } else if (scenario === '3') {
+        final_p1_div = s3_p1_div; final_p2_asset = s3_p2_asset; final_p2_div = s3_p2_div;
+        pie_g = 0; pie_h = s3_h;
+    } else if (scenario === '4') {
+        final_p1_div = s4_p1_div; final_p2_asset = s4_p2_asset; final_p2_div = s4_p2_div;
+        pie_g = 0; pie_h = s4_p2_asset;
+    }
+
+    // 第二階段動態折線補完
+    let track_g = (scenario === '3') ? 0 : p1_asset_growth;
+    let track_h = (scenario === '3') ? p1_total_asset : p1_asset_high;
+    let track_seed = total_seed;
+    const track_rate_g = (scenario === '2') ? rate_growth_minus3 : rate_growth;
+
+    for (let m = 1; m <= total_m2; m++) {
+        if (scenario === '3') {
+            track_h = (track_h + p2_m_growth + p2_m_high) * (1 + rate_high);
+        } else {
+            track_g = (track_g + p2_m_growth) * (1 + track_rate_g);
+            track_h = (track_h + p2_m_high) * (1 + rate_high);
+        }
+        track_seed += (p2_m_growth + p2_m_high);
+
+        const total_passed_months = total_m1 + m;
+        if (total_passed_months % 6 === 0 || m === total_m2) {
+            labels.push(`第 ${Math.floor(total_passed_months/12)}年${total_passed_months%12}月`);
+            assetData.push(Math.round(track_g + track_h));
+            seedData.push(track_seed);
+        }
+    }
+
+    // 渲染文字與表格
+    document.getElementById('res_p1_asset').innerText = Math.round(p1_total_asset).toLocaleString();
+    document.getElementById('res_p1_dividend').innerText = Math.round(final_p1_div).toLocaleString();
+    document.getElementById('res_p2_asset').innerText = Math.round(final_p2_asset).toLocaleString();
+    document.getElementById('res_total_seed').innerText = Math.round(track_seed).toLocaleString();
+    document.getElementById('res_p2_dividend').innerText = Math.round(final_p2_div).toLocaleString();
+
+    document.getElementById('tbl_s1_p1').innerText = Math.round(s1_p1_div).toLocaleString() + ' 元';
+    document.getElementById('tbl_s1_p2_asset').innerText = Math.round(s1_p2_asset).toLocaleString() + ' 元';
+    document.getElementById('tbl_s1_p2_div').innerText = Math.round(s1_p2_div).toLocaleString() + ' 元';
+
+    document.getElementById('tbl_s2_p1').innerText = Math.round(s2_p1_div).toLocaleString() + ' 元';
+    document.getElementById('tbl_s2_p2_asset').innerText = Math.round(s2_p2_asset).toLocaleString() + ' 元';
+    document.getElementById('tbl_s2_p2_div').innerText = Math.round(s2_p2_div).toLocaleString() + ' 元';
+
+    document.getElementById('tbl_s3_p1').innerText = Math.round(s3_p1_div).toLocaleString() + ' 元';
+    document.getElementById('tbl_s3_p2_asset').innerText = Math.round(s3_p2_asset).toLocaleString() + ' 元';
+    document.getElementById('tbl_s3_p2_div').innerText = Math.round(s3_p2_div).toLocaleString() + ' 元';
+
+    document.getElementById('tbl_s4_p1').innerText = Math.round(s4_p1_div).toLocaleString() + ' 元';
+    document.getElementById('tbl_s4_p2_asset').innerText = Math.round(s4_p2_asset).toLocaleString() + ' 元';
+    document.getElementById('tbl_s4_p2_div').innerText = Math.round(s4_p2_div).toLocaleString() + ' 元';
+
+    document.getElementById('resultBox').style.display = 'block';
+
+    // 繪製圖表
+    if (lineChartInstance) lineChartInstance.destroy();
+    const ctxLine = document.getElementById('lineChart').getContext('2d');
+    lineChartInstance = new Chart(ctxLine, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                { label: '資產總額', data: assetData, borderColor: '#4f46e5', backgroundColor: 'rgba(79, 70, 229, 0.1)', fill: true, tension: 0.2 },
+                { label: '投入總純本金', data: seedData, borderColor: '#94a3b8', borderDash: [5, 5], fill: false }
+            ]
+        },
+        options: { responsive: true, plugins: { title: { display: true, text: '資產累積成長軌跡' } } }
+    });
+
+    if (pieChartInstance) pieChartInstance.destroy();
+    const ctxPie = document.getElementById('pieChart').getContext('2d');
+    pieChartInstance = new Chart(ctxPie, {
+        type: 'pie',
+        data: {
+            labels: ['市值型 (006208/0050)', '高股息 (0056/878/919)'],
+            datasets: [{
+                data: [Math.round(pie_g), Math.round(pie_h)],
+                backgroundColor: ['#6366f1', '#10b981']
+            }]
+        },
+        options: { responsive: true, plugins: { title: { display: true, text: '第 10 年資產配置占比' } } }
+    });
+}
+</script>
+</body>
+</html>
